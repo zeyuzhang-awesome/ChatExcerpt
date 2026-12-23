@@ -1,0 +1,25 @@
+/* Explicit sizing keeps controls usable on host pages with button resets. */
+:is(#cgpt-note-editor, .editbox) .ce-markbar {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px; justify-content:space-evenly; margin:9px 0 3px;
+  padding:5px; border:1px solid #d6dfdf; border-radius:11px; background:#fff; color:#1a3034;
+}
+:is(#cgpt-note-editor, .editbox) .ce-markbar button {
+  appearance:none; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  color:inherit; padding:0; margin:0; width:37px; height:35px; background:transparent;
+  border:1.5px solid transparent; border-radius:7px; font:700 19px/1 Arial,sans-serif; cursor:pointer;
+}
+:is(#cgpt-note-editor, .editbox) .ce-markbar button[hidden] {display:none;}
+:is(#cgpt-note-editor, .editbox) .ce-markbar button:hover {background:#f1f5f5;}
+:is(#cgpt-note-editor, .editbox) .ce-markbar button:focus-visible {outline:2px solid #18786e;outline-offset:1px;}
+:is(#cgpt-note-editor, .editbox) .ce-markbar button[aria-pressed=true] {background:#e3f4f1;border-color:#19776e;}
+.ce-markbar button[style] span { display:grid; place-items:center; border-radius:50%; width:23px; height:23px; background:var(--ce-swatch); border:1px solid #17252430; }
+.ce-markbar svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:2.6; }
+.ce-markbar [aria-pressed=false] svg {visibility:hidden;}
+:is(#cgpt-note-editor, .editbox) .ce-markbar [data-mark=more] {width:22px;}
+.ce-markbar [aria-expanded=true] svg {transform:rotate(180deg);}
+.ce-markbar [data-mark=redText] span {color:#cb2033;border-bottom:3px solid currentColor;padding:2px 3px 0;}
+.ce-markbar [data-mark=underline] span {border-bottom:1.8px solid currentColor;padding:1px 1px 0;}
+.ce-markbar [data-mark=redText] {position:relative;}
+.ce-markbar [data-mark=redText]::before {content:"";position:absolute;height:21px;left:-5px;width:1px;background:#d5dfdd;}
+
+#cgpt-note-editor .ce-red, .quote.ce-red, .block-text.ce-red { color:#d11b2e; }

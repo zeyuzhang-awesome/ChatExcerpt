@@ -5,7 +5,8 @@
   const META_KEY = 'cgptNotebookMeta';
   const PREFS_KEY = 'cgptNotebookPrefs';
   const SCHEMA_VERSION = 4;
-  const HIGHLIGHT_COLORS = new Set(['yellow','green','blue','pink','purple']);
+  const savedStyles = [...Object.keys(excerptMarks.fills), 'redText', 'underline'];
+  let getMarks;
   let persistentHighlightTimer = null;
   let persistentHighlightGeneration = 0;
   let lastObservedUrl = location.href;
@@ -23,13 +24,11 @@
   const fab = el('button', { id: 'cgpt-note-fab', textContent: tr('收藏摘录', 'Save excerpt') });
   const editor = el('div', { id: 'cgpt-note-editor' });
   editor.innerHTML = `
-    <div class="cgpt-note-preview"></div>
+    <div class="cgpt-note-preview"><span></span></div>
     <textarea class="cgpt-note-comment" placeholder="${tr('写批注（可留空）', 'Add a note (optional)')}"></textarea>
     <input class="cgpt-note-folder" placeholder="${tr('文件夹 / Project（例如：技术）', 'Folder or project (e.g. Photography)')}" />
     <input class="cgpt-note-tags" placeholder="${tr('标签，用逗号分隔（例如：光学, 求职）', 'Comma-separated tags (e.g. light, focus)')}" />
-    <select class="cgpt-note-color" title="${tr('重新打开原会话时的持久高亮颜色', 'Highlight color when revisiting the chat')}">
-      <option value="yellow">${tr('黄色高亮', 'Yellow')}</option><option value="green">${tr('绿色高亮', 'Green')}</option><option value="blue">${tr('蓝色高亮', 'Blue')}</option><option value="pink">${tr('粉色高亮', 'Pink')}</option><option value="purple">${tr('紫色高亮', 'Purple')}</option>
-    </select>
+    <div class="cgpt-note-format"></div>
     <div class="cgpt-note-row"><button class="secondary" data-action="cancel">${tr('取消', 'Cancel')}</button><button class="primary" data-action="save">${tr('保存', 'Save')}</button></div>`;
   const toast = el('div', { id: 'cgpt-note-toast' });
   const savedLayer = el('div', { id: 'cgpt-note-saved-layer' });
@@ -145,12 +144,15 @@
     }
     pendingCapture = buildCapture(savedRange, messageRoot);
     const rect = savedRange.getBoundingClientRect();
-    editor.querySelector('.cgpt-note-preview').textContent = pendingCapture.quote.text.slice(0, 500);
+    editor.querySelector('.cgpt-note-preview span').textContent = pendingCapture.quote.text.slice(0, 500);
     const prefs = (await chrome.storage.local.get(PREFS_KEY))[PREFS_KEY] || {};
     editor.querySelector('.cgpt-note-comment').value = '';
     editor.querySelector('.cgpt-note-folder').value = pendingCapture.source.project || prefs.lastFolder || '';
     editor.querySelector('.cgpt-note-tags').value = '';
-    editor.querySelector('.cgpt-note-color').value = normalizeHighlightColor(prefs.lastColor || 'yellow');
+    const preview = editor.querySelector('.cgpt-note-preview span');
+    getMarks = excerptMarks.mount(editor.querySelector('.cgpt-note-format'), {
+      highlightColor:prefs.lastColor, redText:prefs.lastRedText, underline:prefs.lastUnderline
+    }, style => excerptMarks.decorate(preview, style, true));
     editor.style.display = 'block';
     editor.scrollTop = 0;
     positionPopup(editor, rect.left, rect.bottom + 10);
@@ -178,13 +180,13 @@
     const comment = editor.querySelector('.cgpt-note-comment').value.trim();
     const folder = editor.querySelector('.cgpt-note-folder').value.trim() || tr('未分类', 'Unfiled');
     const tags = editor.querySelector('.cgpt-note-tags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
-    const highlightColor = normalizeHighlightColor(editor.querySelector('.cgpt-note-color').value);
+    const style = getMarks();
     const item = {
       schemaVersion: SCHEMA_VERSION,
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      comment, folder: normalizeFolder(folder), tags: uniqueTags(tags), highlightColor,
+      comment, folder: normalizeFolder(folder), tags: uniqueTags(tags), ...style,
       ...pendingCapture
     };
     const data = await chrome.storage.local.get([STORAGE_KEY, PREFS_KEY, META_KEY]);
@@ -197,7 +199,7 @@
     await chrome.storage.local.set({
       [STORAGE_KEY]: items,
       [META_KEY]: { ...data[META_KEY], schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() },
-      [PREFS_KEY]: { ...previousPrefs, lastFolder: item.folder, lastColor: item.highlightColor, persistentHighlights: previousPrefs.persistentHighlights !== false }
+      [PREFS_KEY]: { ...previousPrefs, lastFolder: item.folder, lastColor: item.highlightColor, lastRedText:item.redText, lastUnderline:item.underline, persistentHighlights: previousPrefs.persistentHighlights !== false }
     });
     showToast(tr('已收藏，可从扩展侧栏查看', 'Saved. Open the sidebar to view it.'));
     hideAll();
@@ -511,19 +513,23 @@
 
     const canHighlight = !!(CSS?.highlights && window.Highlight);
     const highlightEnabled = prefs.persistentHighlights !== false;
-    const groups = new Map([...HIGHLIGHT_COLORS].map(c => [c, []]));
+    const groups = new Map(savedStyles.map(c => [c, []]));
     const messageState = new Map();
 
     for (const item of matching.slice(0, 400)) {
       const found = resolveItemRange(item, false, messages);
       const root = found?.range ? findAssistantMessageRoot(found.range.startContainer) : null;
       if (root) {
-        const state = messageState.get(root) || { count:0, colors:new Set() };
+        const state = messageState.get(root) || { count:0 };
         state.count += 1;
-        state.colors.add(normalizeHighlightColor(item.highlightColor));
         messageState.set(root, state);
       }
-      if (highlightEnabled && canHighlight && found?.range) groups.get(normalizeHighlightColor(item.highlightColor))?.push(found.range);
+      if (highlightEnabled && canHighlight && found?.range) {
+        const style = excerptMarks.read(item);
+        groups.get(style.highlightColor)?.push(found.range);
+        if (style.redText) groups.get('redText').push(found.range);
+        if (style.underline) groups.get('underline').push(found.range);
+      }
     }
 
     if (highlightEnabled && canHighlight) {
@@ -569,7 +575,7 @@
       }
       entry.button.style.display='block';
       const width=entry.button.offsetWidth || 34;
-      const left=clamp(rect.right - width - 6, 6, innerWidth - width - 6);
+      const left=clamp(rect.right + 6, 6, innerWidth - width - 6);
       const top=clamp(rect.top + 6, 6, innerHeight - 26);
       entry.button.style.left=`${left}px`;
       entry.button.style.top=`${top}px`;
@@ -578,7 +584,7 @@
 
   function clearPersistentHighlights() {
     if (!CSS?.highlights) return;
-    for (const color of HIGHLIGHT_COLORS) CSS.highlights.delete(`cgpt-note-saved-${color}`);
+    for (const color of savedStyles) CSS.highlights.delete(`cgpt-note-saved-${color}`);
   }
 
   function nodeFromPath(root, path) {
@@ -729,7 +735,6 @@
     return current.length > 1 ? current[0] : '';
   }
 
-  function normalizeHighlightColor(value) { return HIGHLIGHT_COLORS.has(String(value || '')) ? String(value) : 'yellow'; }
   function sameConversationSource(source) {
     if (!source) return false;
     const currentId = extractConversationId(location.pathname);

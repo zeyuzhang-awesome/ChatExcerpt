@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ChatExcerpt</title>
   <link rel="stylesheet" href="sidepanel.css" />
+  <link rel="stylesheet" href="marks.css" />
 </head>
 <body>
   <header>
@@ -24,13 +25,16 @@
 
   <section class="toolbar">
     <input id="search" placeholder="搜索摘录、批注、标签、来源…" />
-    <select id="colorFilter" title="按高亮颜色筛选">
-      <option value="">全部颜色</option>
+    <select id="colorFilter" title="按格式筛选">
+      <option value="">全部格式</option>
       <option value="yellow">黄色</option>
       <option value="green">绿色</option>
       <option value="blue">蓝色</option>
       <option value="pink">粉色</option>
       <option value="purple">紫色</option>
+      <option value="none">无底色</option>
+      <option value="redText">红色字体</option>
+      <option value="underline">下划线</option>
     </select>
     <select id="tagFilter" title="按标签筛选">
       <option value="">全部标签</option>
@@ -82,6 +86,8 @@
     </form>
   </dialog>
 
+  <script src="marks.js"></script>
+  <script src="word.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

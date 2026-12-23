@@ -1,6 +1,6 @@
 # ChatExcerpt · Privacy and permissions / 隐私与权限
 
-Applies to v0.5.0. 适用于 v0.5.0。
+Applies to v0.6.0. 适用于 v0.6.0。
 
 ## What stays on your device
 

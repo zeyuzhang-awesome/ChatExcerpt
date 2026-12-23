@@ -5,7 +5,7 @@ const NOTES_KEY = 'cgptNotebookNotes';
 const META_KEY = 'cgptNotebookMeta';
 const PREFS_KEY = 'cgptNotebookPrefs';
 const SCHEMA_VERSION = 4;
-const HIGHLIGHT_COLORS = new Set(['yellow','green','blue','pink','purple']);
+const normalizeHighlightColor = excerptMarks.color;
 
 let items = [];
 let notes = [];
@@ -96,7 +96,10 @@ async function init() {
   notes = Array.isArray(data[NOTES_KEY]) ? data[NOTES_KEY].map(migrateNote) : [];
   prefs = sanitizePrefs(data[PREFS_KEY] || {});
   const meta = data[META_KEY] || {};
-  const needsMigration = meta.schemaVersion !== SCHEMA_VERSION || JSON.stringify(items) !== JSON.stringify(data[STORAGE_KEY] || []) || JSON.stringify(notes) !== JSON.stringify(data[NOTES_KEY] || []);
+  // Apply optional formatting defaults in memory. Opening a panel must not
+  // replace existing collections with normalized or truncated snapshots.
+  const needsMigration = (!meta.schemaVersion || meta.schemaVersion < SCHEMA_VERSION)
+    && Array.isArray(data[STORAGE_KEY]) && Array.isArray(data[NOTES_KEY]);
   if (needsMigration) {
     await chrome.storage.local.set({
       [STORAGE_KEY]: items,
@@ -161,7 +164,8 @@ function excerptMatches(x, q, folder, color='', tag='') {
   const hay = [x.quote?.text, x.comment, x.folder, (x.tags || []).join(' '), x.source?.title, x.source?.url, x.context?.before, x.context?.after].join(' ').toLowerCase();
   const f = normalizeFolder(x.folder);
   const folderOk = !folder || f === folder || f.startsWith(folder + '/');
-  const colorOk = !color || normalizeHighlightColor(x.highlightColor) === color;
+  const colorOk = !color || normalizeHighlightColor(x.highlightColor) === color ||
+    ((color==='redText' || color==='underline') && x[color] === true);
   const tagOk = !tag || (x.tags || []).includes(tag);
   return (!q || hay.includes(q)) && folderOk && colorOk && tagOk;
 }
@@ -177,7 +181,7 @@ function noteMatches(x, q, folder, tag='') {
 
 function refreshFilterControls(records) {
   colorFilter.disabled = currentView !== 'excerpts';
-  colorFilter.title = currentView === 'excerpts' ? tr('按高亮颜色筛选', 'Filter by highlight color') : tr('组合笔记不使用高亮颜色筛选', 'Color filters apply to excerpts only');
+  colorFilter.title = currentView === 'excerpts' ? tr('按格式筛选', 'Filter by formatting') : tr('组合笔记不使用格式筛选', 'Formatting filters apply to excerpts only');
   const previous = tagFilter.value;
   const tags = [...new Set(records.flatMap(x => x.tags || []))].sort((a,b)=>a.localeCompare(b,tr('zh-CN', 'en')));
   tagFilter.innerHTML = `<option value="">${tr('全部标签', 'All tags')}</option>${tags.map(t=>`<option value="${escAttr(t)}">#${esc(t)}</option>`).join('')}`;
@@ -223,7 +227,7 @@ function excerptCard(item) {
     <div class="quote">${safeHtml}</div>
     ${item.comment ? `<div class="comment">${esc(item.comment)}</div>` : ''}
     <div class="meta">
-      <span class="color-dot color-${color} filter-chip" data-filter-color="${color}" title="${tr(`筛选${colorLabel(color)}高亮`, `Filter by color (${colorLabel(color)})`)}"></span>
+      <span class="color-dot color-${color} filter-chip" data-filter-color="${color}" title="${tr(`筛选${colorLabel(color)}`, `Filter by color (${colorLabel(color)})`)}"></span>
       <span class="folder-path">${esc(item.folder || tr('未分类', 'Unfiled'))}</span>
       <span>${esc(item.source?.title || 'ChatGPT')}</span>
       <span>${fmtDate(item.createdAt)}</span>
@@ -239,6 +243,7 @@ function excerptCard(item) {
       <button data-a="delete">${tr('删除', 'Delete')}</button>
     </div>`;
 
+  excerptMarks.decorate(el.querySelector('.quote'),item);
   el.querySelector('.card-check').onchange = (e) => { e.target.checked ? selected.add(item.id) : selected.delete(item.id); render(); };
   el.querySelector('[data-a="jump"]').onclick = () => jumpToExcerpt(item);
   el.querySelector('[data-a="delete"]').onclick = () => removeItem(item.id);
@@ -320,6 +325,7 @@ function renderNoteBlocks(cardEl, note) {
       <div class="source-line">${esc(s.source?.title || 'ChatGPT')}${s.source?.url ? ` · ${esc(s.source.url)}` : ''}</div>
       <div class="mini-actions"><button data-block-jump>${s.anchor?.exact ? tr('跳回原句', 'Jump back') : tr('打开来源', 'Open chat')}</button>${(s.context?.before || s.context?.after) ? `<button data-block-context>${tr('上下文', 'Context')}</button>` : ''}<button data-block-remove>${tr('从笔记移除', 'Remove from note')}</button></div>`;
 
+    excerptMarks.decorate(b.querySelector('.block-text'),s);
     b.querySelector('[data-block-jump]').onclick = () => {
       const live = items.find(x => x.id === block.itemId);
       const target = live || { quote:s.quote || {}, anchor:s.anchor || {}, source:s.source || {}, context:s.context || {} };
@@ -383,16 +389,16 @@ function reorderNoteBlock(note, sourceId, targetId, before) {
 
 function editItem(cardEl, item) {
   if (cardEl.querySelector('.editbox')) return;
-  const color = normalizeHighlightColor(item.highlightColor);
   const box = document.createElement('div'); box.className = 'editbox';
-  box.innerHTML = `<textarea placeholder="${tr('批注', 'Annotation')}">${esc(item.comment || '')}</textarea><input value="${escAttr(item.folder || tr('未分类', 'Unfiled'))}" placeholder="${tr('文件夹，例如 技术/光学', 'Folder, e.g. Science/Optics')}"><div class="inline-grid"><input value="${escAttr((item.tags || []).join(', '))}" placeholder="${tr('标签', 'Tags')}"><select>${colorOptions(color)}</select></div><div><button data-save>${tr('保存修改', 'Save changes')}</button> <button data-cancel>${tr('取消', 'Cancel')}</button></div>`;
+  box.innerHTML = `<textarea placeholder="${tr('批注', 'Annotation')}">${esc(item.comment || '')}</textarea><input value="${escAttr(item.folder || tr('未分类', 'Unfiled'))}" placeholder="${tr('文件夹，例如 技术/光学', 'Folder, e.g. Science/Optics')}"><input value="${escAttr((item.tags || []).join(', '))}" placeholder="${tr('标签', 'Tags')}"><div class="mark-tools"></div><div><button data-save>${tr('保存修改', 'Save changes')}</button> <button data-cancel>${tr('取消', 'Cancel')}</button></div>`;
   cardEl.appendChild(box);
+  const getMarks = excerptMarks.mount(box.querySelector('.mark-tools'),item);
   box.querySelector('[data-cancel]').onclick = () => box.remove();
   box.querySelector('[data-save]').onclick = async () => {
     item.comment = box.querySelector('textarea').value.trim();
     item.folder = normalizeFolder(box.querySelectorAll('input')[0].value);
     item.tags = uniqueTags(box.querySelectorAll('input')[1].value.split(/[,，]/));
-    item.highlightColor = normalizeHighlightColor(box.querySelector('select').value);
+    Object.assign(item,getMarks());
     item.updatedAt = new Date().toISOString();
     await persistItems();
   };
@@ -530,7 +536,7 @@ function blockDedupeKeys(block) {
 function snapshotItem(item) {
   return {
     quote:{ text:String(item.quote?.text||''), markdown:String(item.quote?.markdown||item.quote?.text||''), html:lightweightHtml(item.quote?.html||''), charStart:Number.isFinite(item.quote?.charStart)?item.quote.charStart:0, charEnd:Number.isFinite(item.quote?.charEnd)?item.quote.charEnd:0 },
-    comment:String(item.comment||''), folder:item.folder||tr('未分类', 'Unfiled'), tags:[...(item.tags||[])], highlightColor:normalizeHighlightColor(item.highlightColor),
+    comment:String(item.comment||''), folder:item.folder||tr('未分类', 'Unfiled'), tags:[...(item.tags||[])], ...excerptMarks.read(item),
     source:{ title:item.source?.title||'ChatGPT', url:item.source?.url||'', conversationId:item.source?.conversationId||null, capturedAt:item.source?.capturedAt||item.createdAt||'' },
     anchor:{ ...(item.anchor||{}) },
     context:{ before:String(item.context?.before||''), after:String(item.context?.after||'') }, createdAt:item.createdAt||''
@@ -672,11 +678,20 @@ async function exportData(format) {
   }
   const data=currentView==='excerpts'?(selected.size?items.filter(x=>selected.has(x.id)):filtered):filteredNotes;
   if(!data.length)return alert(tr('当前没有可导出的内容。', 'Nothing to export.'));
+  if (format==='docx') {
+    const view = currentView;
+    try {
+      const blob = await makeDocx(data, view === 'notes');
+      return downloadBlob(`chatgpt-${view}-${stamp()}.docx`, blob);
+    } catch (error) {
+      console.error(error);
+      return alert(tr('Word 导出失败，请减少选择的内容后重试。','Word export failed. Try a smaller selection.'));
+    }
+  }
   const md=currentView==='excerpts'?toMarkdown(data):notesToMarkdown(data);
   if(format==='md')return download(`chatgpt-${currentView}-${stamp()}.md`,md,'text/markdown;charset=utf-8');
   const html=currentView==='excerpts'?toHtml(data):notesToHtml(data);
   if(format==='html')return download(`chatgpt-${currentView}-${stamp()}.html`,html,'text/html;charset=utf-8');
-  if(format==='docx')return downloadBlob(`chatgpt-${currentView}-${stamp()}.docx`,makeDocx(html),'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   if(format==='pdf')return printPdf(html);
 }
 
@@ -702,14 +717,13 @@ function htmlShell(title,body){return `<!doctype html><html><head><meta charset=
 
 function printPdf(html){const w=window.open('about:blank','_blank');if(!w)return alert(tr('浏览器阻止了打印窗口，请允许弹窗后重试。', 'Allow pop-ups and retry printing.'));w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{w.focus();w.print();},350);}
 
-function makeDocx(html){const files={'[Content_Types].xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,'_rels/.rels':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,'word/document.xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:altChunk r:id="htmlChunk"/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,'word/_rels/document.xml.rels':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="htmlChunk" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="chunk.html"/></Relationships>`,'word/chunk.html':html};return zipStore(files);}
 
-function zipStore(files){const enc=new TextEncoder();const parts=[];const central=[];let offset=0,count0=0;for(const[name,content]of Object.entries(files)){const nameBytes=enc.encode(name);const data=typeof content==='string'?enc.encode(content):content;const crc=crc32(data);const local=new Uint8Array(30+nameBytes.length);const v=new DataView(local.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0,true);v.setUint16(8,0,true);v.setUint16(10,0,true);v.setUint16(12,0,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,nameBytes.length,true);v.setUint16(28,0,true);local.set(nameBytes,30);parts.push(local,data);const cen=new Uint8Array(46+nameBytes.length);const c=new DataView(cen.buffer);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0,true);c.setUint16(10,0,true);c.setUint16(12,0,true);c.setUint16(14,0,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nameBytes.length,true);c.setUint16(30,0,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);c.setUint32(38,0,true);c.setUint32(42,offset,true);cen.set(nameBytes,46);central.push(cen);offset+=local.length+data.length;count0++;}const centralSize=central.reduce((s,x)=>s+x.length,0);const end=new Uint8Array(22);const e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(4,0,true);e.setUint16(6,0,true);e.setUint16(8,count0,true);e.setUint16(10,count0,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);e.setUint16(20,0,true);return new Blob([...parts,...central,end]);}
+function zipStore(files){const enc=new TextEncoder();const parts=[];const central=[];let offset=0,count0=0;for(const[name,content]of Object.entries(files)){const nameBytes=enc.encode(name);const data=typeof content==='string'?enc.encode(content):content;const crc=crc32(data);const local=new Uint8Array(30+nameBytes.length);const v=new DataView(local.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0,true);v.setUint16(8,0,true);v.setUint16(10,0,true);v.setUint16(12,0,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,nameBytes.length,true);v.setUint16(28,0,true);local.set(nameBytes,30);parts.push(local,data);const cen=new Uint8Array(46+nameBytes.length);const c=new DataView(cen.buffer);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0,true);c.setUint16(10,0,true);c.setUint16(12,0,true);c.setUint16(14,0,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nameBytes.length,true);c.setUint16(30,0,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);c.setUint32(38,0,true);c.setUint32(42,offset,true);cen.set(nameBytes,46);central.push(cen);offset+=local.length+data.length;count0++;}const centralSize=central.reduce((s,x)=>s+x.length,0);const end=new Uint8Array(22);const e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(4,0,true);e.setUint16(6,0,true);e.setUint16(8,count0,true);e.setUint16(10,count0,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);e.setUint16(20,0,true);return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
 
-function migrateItem(raw={}){const now=new Date().toISOString();return{...raw,schemaVersion:SCHEMA_VERSION,id:raw.id||crypto.randomUUID(),createdAt:raw.createdAt||raw.source?.capturedAt||now,updatedAt:raw.updatedAt||raw.createdAt||now,folder:normalizeFolder(raw.folder||raw.source?.project||tr('未分类', 'Unfiled')),tags:uniqueTags(raw.tags||[]),comment:String(raw.comment||''),highlightColor:normalizeHighlightColor(raw.highlightColor||'yellow'),quote:{text:String(raw.quote?.text||raw.anchor?.exact||''),html:String(raw.quote?.html||''),markdown:String(raw.quote?.markdown||raw.quote?.text||''),charStart:Number.isFinite(raw.quote?.charStart)?raw.quote.charStart:(Number.isFinite(raw.anchor?.charStart)?raw.anchor.charStart:0),charEnd:Number.isFinite(raw.quote?.charEnd)?raw.quote.charEnd:(Number.isFinite(raw.anchor?.charEnd)?raw.anchor.charEnd:0)},source:{...(raw.source||{}),title:String(raw.source?.title||'').slice(0,2000),url:safeSourceUrl(raw.source?.url)},anchor:{...(raw.anchor||{})},context:raw.context||{before:raw.anchor?.prefix||'',after:raw.anchor?.suffix||''},assets:raw.assets||{offlineImageCount:countDataImages(raw.quote?.html||'')}};}
+function migrateItem(raw={}){const now=new Date().toISOString();return{...raw,...excerptMarks.read(raw),schemaVersion:SCHEMA_VERSION,id:raw.id||crypto.randomUUID(),createdAt:raw.createdAt||raw.source?.capturedAt||now,updatedAt:raw.updatedAt||raw.createdAt||now,folder:normalizeFolder(raw.folder||raw.source?.project||tr('未分类', 'Unfiled')),tags:uniqueTags(raw.tags||[]),comment:String(raw.comment||''),quote:{text:String(raw.quote?.text||raw.anchor?.exact||''),html:String(raw.quote?.html||''),markdown:String(raw.quote?.markdown||raw.quote?.text||''),charStart:Number.isFinite(raw.quote?.charStart)?raw.quote.charStart:(Number.isFinite(raw.anchor?.charStart)?raw.anchor.charStart:0),charEnd:Number.isFinite(raw.quote?.charEnd)?raw.quote.charEnd:(Number.isFinite(raw.anchor?.charEnd)?raw.anchor.charEnd:0)},source:{...(raw.source||{}),title:String(raw.source?.title||'').slice(0,2000),url:safeSourceUrl(raw.source?.url)},anchor:{...(raw.anchor||{})},context:raw.context||{before:raw.anchor?.prefix||'',after:raw.anchor?.suffix||''},assets:raw.assets||{offlineImageCount:countDataImages(raw.quote?.html||'')}};}
 
-function migrateNote(raw={}){const now=new Date().toISOString();return{...raw,schemaVersion:SCHEMA_VERSION,id:raw.id||crypto.randomUUID(),createdAt:raw.createdAt||now,updatedAt:raw.updatedAt||raw.createdAt||now,title:String(raw.title||tr('未命名笔记', 'Untitled note')).slice(0,500),body:String(raw.body||'').slice(0,200000),folder:normalizeFolder(raw.folder||tr('未分类', 'Unfiled')),tags:uniqueTags(raw.tags||[]),blocks:Array.isArray(raw.blocks)?raw.blocks.slice(0,500).map(b=>({blockId:b.blockId||crypto.randomUUID(),itemId:b.itemId||null,snapshot:{quote:{text:String(b.snapshot?.quote?.text||'').slice(0,500000),markdown:String(b.snapshot?.quote?.markdown||b.snapshot?.quote?.text||'').slice(0,1000000),html:String(b.snapshot?.quote?.html||'').slice(0,300000),charStart:Number.isFinite(b.snapshot?.quote?.charStart)?b.snapshot.quote.charStart:0,charEnd:Number.isFinite(b.snapshot?.quote?.charEnd)?b.snapshot.quote.charEnd:0},comment:String(b.snapshot?.comment||'').slice(0,100000),folder:normalizeFolder(b.snapshot?.folder||tr('未分类', 'Unfiled')),tags:uniqueTags(b.snapshot?.tags||[]),highlightColor:normalizeHighlightColor(b.snapshot?.highlightColor||'yellow'),source:{...(b.snapshot?.source||{}),title:String(b.snapshot?.source?.title||'').slice(0,2000),url:safeSourceUrl(b.snapshot?.source?.url)},anchor:{...(b.snapshot?.anchor||{})},context:{before:String(b.snapshot?.context?.before||'').slice(-600),after:String(b.snapshot?.context?.after||'').slice(0,600)},createdAt:b.snapshot?.createdAt||''}})):[]};}
+function migrateNote(raw={}){const now=new Date().toISOString();return{...raw,schemaVersion:SCHEMA_VERSION,id:raw.id||crypto.randomUUID(),createdAt:raw.createdAt||now,updatedAt:raw.updatedAt||raw.createdAt||now,title:String(raw.title||tr('未命名笔记', 'Untitled note')).slice(0,500),body:String(raw.body||'').slice(0,200000),folder:normalizeFolder(raw.folder||tr('未分类', 'Unfiled')),tags:uniqueTags(raw.tags||[]),blocks:Array.isArray(raw.blocks)?raw.blocks.slice(0,500).map(b=>({blockId:b.blockId||crypto.randomUUID(),itemId:b.itemId||null,snapshot:{quote:{text:String(b.snapshot?.quote?.text||'').slice(0,500000),markdown:String(b.snapshot?.quote?.markdown||b.snapshot?.quote?.text||'').slice(0,1000000),html:String(b.snapshot?.quote?.html||'').slice(0,300000),charStart:Number.isFinite(b.snapshot?.quote?.charStart)?b.snapshot.quote.charStart:0,charEnd:Number.isFinite(b.snapshot?.quote?.charEnd)?b.snapshot.quote.charEnd:0},comment:String(b.snapshot?.comment||'').slice(0,100000),folder:normalizeFolder(b.snapshot?.folder||tr('未分类', 'Unfiled')),tags:uniqueTags(b.snapshot?.tags||[]),...excerptMarks.read(b.snapshot || {}),source:{...(b.snapshot?.source||{}),title:String(b.snapshot?.source?.title||'').slice(0,2000),url:safeSourceUrl(b.snapshot?.source?.url)},anchor:{...(b.snapshot?.anchor||{})},context:{before:String(b.snapshot?.context?.before||'').slice(-600),after:String(b.snapshot?.context?.after||'').slice(0,600)},createdAt:b.snapshot?.createdAt||''}})):[]};}
 
 function sanitizeImportedItem(x){x.source={...(x.source||{}),title:String(x.source?.title||'').slice(0,2000),url:safeSourceUrl(x.source?.url)};x.quote.html=sanitizeSavedHtml(x.quote.html||'');x.quote.text=String(x.quote.text||'').slice(0,500000);x.quote.markdown=String(x.quote.markdown||'').slice(0,1000000);x.comment=String(x.comment||'').slice(0,100000);x.context={before:String(x.context?.before||'').slice(-600),after:String(x.context?.after||'').slice(0,600)};return x;}
 function sanitizeImportedNote(n){n.title=String(n.title||tr('未命名笔记', 'Untitled note')).slice(0,500);n.body=String(n.body||'').slice(0,200000);n.blocks=(n.blocks||[]).slice(0,500).map(b=>{b.snapshot.quote.html=sanitizeSavedHtml(b.snapshot.quote.html||'');b.snapshot.source={...(b.snapshot.source||{}),title:String(b.snapshot.source?.title||'').slice(0,2000),url:safeSourceUrl(b.snapshot.source?.url)};return b;});return n;}
@@ -721,13 +735,11 @@ function sanitizeSavedHtml(html){const doc=new DOMParser().parseFromString(`<div
 function getRemoteImages(item){const doc=new DOMParser().parseFromString(`<div>${item.quote?.html||''}</div>`,'text/html');return[...new Set([...doc.images].map(img=>img.src).filter(src=>/^https?:/i.test(src)))];}
 function countDataImages(html){return(String(html||'').match(/<img\b[^>]*\bsrc=["']data:image\//gi)||[]).length;}
 function originPattern(url){try{const u=new URL(url);return`${u.protocol}//${u.host}/*`;}catch{return null;}}
-function sanitizePrefs(raw={}){return{persistentHighlights:raw.persistentHighlights!==false,lastFolder:normalizeFolder(raw.lastFolder||tr('未分类', 'Unfiled')),lastColor:normalizeHighlightColor(raw.lastColor||'yellow')}}
+function sanitizePrefs(raw={}){return{persistentHighlights:raw.persistentHighlights!==false,lastFolder:normalizeFolder(raw.lastFolder||tr('未分类', 'Unfiled')),lastColor:normalizeHighlightColor(raw.lastColor),lastRedText:raw.lastRedText===true,lastUnderline:raw.lastUnderline===true}}
 function safeSourceUrl(value){try{const u=new URL(String(value||''));return /^https?:$/.test(u.protocol)?u.href:'';}catch{return'';}}
 function normalizeFolder(s){return String(s||tr('未分类', 'Unfiled')).split(/[\\/]+/).map(x=>x.trim()).filter(Boolean).join('/')||tr('未分类', 'Unfiled');}
 function uniqueTags(xs){return[...new Set((xs||[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,100);}
-function normalizeHighlightColor(x){return HIGHLIGHT_COLORS.has(String(x||''))?String(x):'yellow';}
-function colorLabel(c){return({yellow:tr('黄色', 'Yellow'),green:tr('绿色', 'Green'),blue:tr('蓝色', 'Blue'),pink:tr('粉色', 'Pink'),purple:tr('紫色', 'Purple')})[c]||tr('黄色', 'Yellow');}
-function colorOptions(selectedColor){return[...HIGHLIGHT_COLORS].map(c=>`<option value="${c}" ${c===selectedColor?'selected':''}>${colorLabel(c)}${tr('高亮', ' highlight')}</option>`).join('');}
+function colorLabel(c){return excerptMarks.labels[normalizeHighlightColor(c)];}
 function normalizeText(s){return String(s||'').replace(/\s+/g,' ').trim();}
 function sorter(mode){return(a,b)=>{const ta=Date.parse(mode==='updated'?a.updatedAt:a.createdAt)||0,tb=Date.parse(mode==='updated'?b.updatedAt:b.createdAt)||0;return mode==='oldest'?ta-tb:tb-ta;};}
 function pruneSelection(){const ids=new Set(items.map(x=>x.id));[...selected].forEach(id=>{if(!ids.has(id))selected.delete(id);});}
@@ -761,8 +773,11 @@ function localizePanel() {
     "摘录": "Excerpts",
     "组合笔记": "Notes",
     "搜索摘录、批注、标签、来源…": "Search saved excerpts…",
-    "按高亮颜色筛选": "Filter by highlight color",
-    "全部颜色": "All colors",
+    "无底色": "No fill",
+    "红色字体": "Red text",
+    "下划线": "Underline",
+    "按格式筛选": "Filter by formatting",
+    "全部格式": "All styles",
     "黄色": "Yellow",
     "绿色": "Green",
     "蓝色": "Blue",

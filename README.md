@@ -12,6 +12,10 @@ Select part of a ChatGPT answer, click **Save excerpt**, and add a short note. P
 
 ![Selecting a sentence about exposure time in a sample answer](assets/01-save-en.png)
 
+Choose **yellow, green or blue**. Click the selected color again for no fill, or expand the arrow for pink and purple. **A** turns the text red. **U** underlines it. Use either or both with any fill. Edit saved passages from the sidebar.
+
+![Formatting preview with yellow fill, red text and underline](assets/format-en.png)
+
 ### 2. Find it across chats
 
 Say you saved an explanation of long exposures. Months later, the only phrase you remember is “star trails.” If you wrote that phrase in your annotation, it will bring up the excerpt even if the original answer used different words.
@@ -30,7 +34,7 @@ These examples use the extension UI with a fictional conversation in an isolated
 
 ## Install
 
-1. In Chrome 116 or later, download **ChatExcerpt-v0.5.0.zip** from [Releases](https://github.com/zeyuzhang-awesome/ChatExcerpt/releases/latest) and extract it into a folder you plan to keep. No build step is needed.
+1. In Chrome 116 or later, download **ChatExcerpt-v0.6.0.zip** from [Releases](https://github.com/zeyuzhang-awesome/ChatExcerpt/releases/latest) and extract it into a folder you plan to keep. No build step is needed.
 2. Open `chrome://extensions/` in Chrome and turn on Developer mode.
 3. Click **Load unpacked** and choose the **extension** folder containing `manifest.json`.
 4. Refresh any open ChatGPT tabs. Select a sentence in an assistant reply to get started.
@@ -40,6 +44,8 @@ These examples use the extension UI with a fictional conversation in an isolated
 ## Organize and export
 
 Combine excerpts from different chats into a single note, drag them into order, or filter by tag and color. Export Markdown, HTML or Word, print to PDF, or use JSON for backup and restore. Exported documents can contain private source links. Press Ctrl+Enter or ⌘+Enter to save from the annotation editor.
+
+**Word export** uses native Unicode text. If an older export looks garbled, export it again from your library. Cached images are embedded when possible. Remote images are linked. Equations can appear as TeX or text, and complex layouts may differ from the web page.
 
 ## Development
 
@@ -51,7 +57,7 @@ npx playwright install chromium
 node test-excerpt.cjs
 ```
 
-The test uses simulated storage. For a bug report, include the extension version, browser version and a minimal example with fictional text. Please keep private conversations, links and backups out of public issues.
+The test uses simulated storage. For an additional test with a recent Chromium build that supports loading unpacked extensions via the DevTools Protocol, run `node test-extension.cjs`. It uses a temporary offline browser profile. For a bug report, include the extension version, browser version and a minimal example with fictional text. Please keep private conversations, links and backups out of public issues.
 
 ## Support ChatExcerpt
 

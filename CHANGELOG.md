@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.0
+
+- Choose yellow, green or blue from a visual toolbar. Expand it for pink and purple or click the selected color again to remove the fill.
+- Toggle red text and underline independently, with a live preview, sidebar editing and filtering. Backups and note snapshots preserve formatting.
+- Export excerpts and notes as native Unicode Word paragraphs, tables, links and runs. Cached images are embedded. Remote images are links.
+- Avoid rewriting existing collections when the side panel first reads optional formatting fields.
+
 ## v0.5.0
 
 - First public release of ChatExcerpt, with English and Simplified Chinese controls.

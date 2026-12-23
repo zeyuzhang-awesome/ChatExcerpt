@@ -90,3 +90,6 @@ button[data-a="jump"]:hover, button.primary:hover { background:#084942; }
   .folder-tree { display:flex; gap:5px; max-width:100%; padding:6px; border:0; }
   .tree-row { flex:none; max-width:155px; }
 }
+
+.color-none { background:linear-gradient(135deg,transparent 42%,#d93b48 43% 56%,transparent 57%);border:1px solid #9ba5aa; }
+@media (prefers-color-scheme: dark) { .card .ce-red, .note-block .ce-red { color:#ff8085; } }

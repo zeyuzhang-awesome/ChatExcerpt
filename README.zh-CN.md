@@ -12,6 +12,10 @@
 
 ![在示例回答中划词收藏](assets/01-save.png)
 
+直接点黄色、绿色或蓝色色块。再点一次选中的色块可取消底色，点小箭头可选粉色、紫色。**A** 切换红色字体，**U** 切换下划线，都能单独使用或叠加。已保存的摘录也能在侧栏点「编辑」调整。
+
+![黄色底色、红字及下划线的实时预览](assets/format.png)
+
 ### 想不起标题，也能搜自己的批注
 
 几个月后，你只记得「星轨」。打开扩展侧栏，输入这两个字，就能搜到那条笔记。即使原句里没有「星轨」，批注也能匹配。
@@ -30,7 +34,7 @@
 
 ## 安装与更新
 
-1. 使用 Chrome 116 或更高版本。在 [Releases](https://github.com/zeyuzhang-awesome/ChatExcerpt/releases/latest) 下载 **ChatExcerpt-v0.5.0.zip**，解压到准备长期保留的位置，无需编译。
+1. 使用 Chrome 116 或更高版本。在 [Releases](https://github.com/zeyuzhang-awesome/ChatExcerpt/releases/latest) 下载 **ChatExcerpt-v0.6.0.zip**，解压到准备长期保留的位置，无需编译。
 2. 在 Chrome 地址栏打开 `chrome://extensions/`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择含有 `manifest.json` 的 **extension** 文件夹。
 4. 刷新已打开的 ChatGPT 页面，选中回复里的文字。浏览器窗口较小时，也可在批注框按 Ctrl+Enter 保存。
@@ -40,6 +44,8 @@
 ## 把不同对话里的摘录整理到一起
 
 用颜色、标签和文件夹筛选，勾选几条摘录新建组合笔记。以后可以继续追加并拖动排序。支持导出 Markdown、HTML、Word，也可以通过打印保存 PDF。需要恢复笔记库时，请使用 JSON 完整备份。
+
+**Word 导出**使用原生 Unicode 文本。旧版文件出现乱码时，请更新后从笔记库重新导出。离线缓存的图片会尽量嵌入文档，远程图片保留为链接。公式可能显示为 TeX 或纯文本，复杂排版可能与网页有差异。
 
 如果它帮你省去了翻找长对话的时间，欢迎点个 Star，让更多人找到它。也欢迎在 [Issues](https://github.com/zeyuzhang-awesome/ChatExcerpt/issues) 里告诉我你遇到了什么问题。附上浏览器和扩展版本、复现步骤及虚构示例即可。请勿上传真实对话、私人链接或备份文件。
 

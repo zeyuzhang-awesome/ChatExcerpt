@@ -23,9 +23,12 @@
 #cgpt-note-toast { position:fixed; right:18px; bottom:18px; z-index:2147483647; background:#111827; color:#fff; padding:9px 12px; border-radius:9px; font-size:13px; opacity:0; transform:translateY(6px); transition:.18s; pointer-events:none; }
 #cgpt-note-toast.show { opacity:1; transform:translateY(0); }
 ::highlight(cgpt-note-source) { background: rgba(255, 213, 79, .62); text-decoration: underline 2px rgba(180,120,0,.7); }
-#cgpt-note-editor select {
-  width:100%; border:1px solid #d1d5db; border-radius:8px; padding:8px 9px; margin-top:7px; font:inherit; color:#111827; background:#fff;
+::highlight(cgpt-note-saved-redText) { color:#d0172c; }
+::highlight(cgpt-note-saved-underline) { text-decoration: underline 2px; }
+@media (prefers-color-scheme: dark) {
+  ::highlight(cgpt-note-saved-redText) { color:#ff8085; }
 }
+#cgpt-note-editor .cgpt-note-preview {overflow-wrap:anywhere;}
 ::highlight(cgpt-note-saved-yellow) { background: rgba(255, 224, 92, .44); }
 ::highlight(cgpt-note-saved-green) { background: rgba(120, 210, 150, .36); }
 ::highlight(cgpt-note-saved-blue) { background: rgba(110, 180, 255, .34); }
