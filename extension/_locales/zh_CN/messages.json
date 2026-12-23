@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "ChatExcerpt · ChatGPT 摘录笔记"
+  },
+  "appDescription": {
+    "message": "在 ChatGPT 回复中划词收藏、添加批注。忘了是哪次对话？搜索已保存的摘录，一键跳回原句。"
+  },
+  "open": {
+    "message": "打开 ChatExcerpt 摘录笔记"
+  }
+}

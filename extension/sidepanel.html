@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ChatExcerpt</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><strong>ChatExcerpt</strong><span id="count"></span></div>
+    <div class="header-actions">
+      <button id="highlightToggleBtn" title="重新打开原会话时自动恢复已收藏高亮">页面高亮：开</button>
+      <button id="copyContextBtn" title="把当前筛选或选中的资料整理成可粘贴给 ChatGPT 的上下文">复制给GPT</button>
+      <button id="importBtn" title="导入 JSON 备份">导入</button>
+      <button id="exportBtn" title="导出">导出</button>
+    </div>
+  </header>
+
+  <nav class="view-tabs" aria-label="视图切换">
+    <button id="excerptTab" class="active" data-view="excerpts">摘录 <span id="excerptCount"></span></button>
+    <button id="noteTab" data-view="notes">组合笔记 <span id="noteCount"></span></button>
+  </nav>
+
+  <section class="toolbar">
+    <input id="search" placeholder="搜索摘录、批注、标签、来源…" />
+    <select id="colorFilter" title="按高亮颜色筛选">
+      <option value="">全部颜色</option>
+      <option value="yellow">黄色</option>
+      <option value="green">绿色</option>
+      <option value="blue">蓝色</option>
+      <option value="pink">粉色</option>
+      <option value="purple">紫色</option>
+    </select>
+    <select id="tagFilter" title="按标签筛选">
+      <option value="">全部标签</option>
+    </select>
+    <select id="sortSelect" title="排序">
+      <option value="newest">最新收藏</option>
+      <option value="oldest">最早收藏</option>
+      <option value="updated">最近修改</option>
+    </select>
+  </section>
+
+  <section class="workspace">
+    <aside id="folderTree" class="folder-tree"></aside>
+    <div class="content-pane">
+      <section id="bulkBar" class="bulk-bar hidden">
+        <span id="selectedCount">已选 0 条</span>
+        <button id="selectVisibleBtn">全选当前</button>
+        <button id="moveBtn">移动</button>
+        <button id="tagBtn">加标签</button>
+        <button id="composeBtn" class="primary">新建组合笔记</button>
+        <button id="appendNoteBtn">追加到笔记</button>
+        <button id="deleteSelectedBtn" class="danger">删除</button>
+        <button id="clearSelectionBtn">取消选择</button>
+      </section>
+      <main id="list"></main>
+      <div id="empty" class="empty hidden"></div>
+    </div>
+  </section>
+
+  <div id="exportMenu" class="menu hidden">
+    <div class="menu-label" id="exportScopeLabel">导出当前结果</div>
+    <button data-format="docx">Word (.docx)</button>
+    <button data-format="pdf">PDF（打印）</button>
+    <button data-format="md">Markdown</button>
+    <button data-format="html">HTML</button>
+    <button data-format="json">JSON 完整备份</button>
+  </div>
+
+  <input id="importFile" type="file" accept="application/json,.json" class="hidden" />
+
+  <dialog id="actionDialog">
+    <form method="dialog" id="dialogForm">
+      <h3 id="dialogTitle"></h3>
+      <div id="dialogBody"></div>
+      <div class="dialog-actions">
+        <button value="cancel">取消</button>
+        <button id="dialogConfirm" value="confirm" class="primary">确定</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

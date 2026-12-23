@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "ChatExcerpt for ChatGPT"
+  },
+  "appDescription": {
+    "message": "Save and annotate passages in ChatGPT. Search your saved excerpts and jump back to the original answer."
+  },
+  "open": {
+    "message": "Open ChatExcerpt"
+  }
+}
